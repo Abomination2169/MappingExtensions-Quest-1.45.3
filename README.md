@@ -1,6 +1,6 @@
 # Mapping Extensions for Beat Saber 1.45.3 on Quest
 
-![MappingExtensions — Beat Saber](Cover.png)
+![MappingExtensions — Beat Saber](MappingExtensions-README.png)
 
 This community port adds precision note and wall placement, extra lanes, and custom note angles to supported Mapping Extensions charts.
 
