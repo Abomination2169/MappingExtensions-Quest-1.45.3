@@ -61,7 +61,7 @@ $(OBJDIR)/%.cpp.o: %.cpp extern makefile | ndk
 		\"packageId\": \"com.beatgames.beatsaber\",\n\
 		\"packageVersion\": \"%s\",\n\
 		\"description\": \"This adds a host of new things you can do with your maps as a mapper, and allows you to play said maps as a player. Quest port for Beat Saber 1.45.3. Original PC mod by Kyle 1413, with Quest contributions from zoller27osu, StackDoubleFlow, rxzz0, and rcelyte.\",\n\
-		\"coverImage\": \"cover.jpg\",\n\
+		\"coverImage\": \"Cover.png\",\n\
 		\"dependencies\": [\n\
 			{\n\
 				\"version\": \"^9.4.3\",\n\
@@ -84,7 +84,7 @@ $(OBJDIR)/%.cpp.o: %.cpp extern makefile | ndk
 		\"lateModFiles\": [\"libmappingextensions.so\"]\n\
 	}" "1.45.3_30054" > .obj/mod.json
 
-MappingExtensions.qmod: cover.jpg LICENSE libmappingextensions.so .obj/mod.json
+MappingExtensions.qmod: Cover.png LICENSE libmappingextensions.so .obj/mod.json
 	@echo "[zip $@]"
 	zip -j "$@" $^
 
