@@ -1,0 +1,63 @@
+name: Refresh the v0.25.5 release cover
+on:
+  push:
+    branches: [maintenance/replace-v0.25.5-cover]
+    paths: [.github/workflows/refresh-release-cover.yml]
+permissions:
+  contents: write
+jobs:
+  cover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 58dbd14a5d5de80bf8103d378fd2a487a414fd50
+      - name: Repackage and verify the artwork-only update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir original
+          gh release download v0.25.5 --repo "$GITHUB_REPOSITORY" --pattern MappingExtensions.qmod --dir original
+          printf '%s  %s\n' '9baf0e10ffba52a341bce1bf0b6f3b89d0517ad48922b8fe605beef2a0030274' original/MappingExtensions.qmod | sha256sum --check
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          cover = Path("Cover.png").read_bytes()
+          assert cover.startswith(b"\x89PNG\r\n\x1a\n")
+          with ZipFile("original/MappingExtensions.qmod") as source:
+              manifest = json.loads(source.read("mod.json"))
+              assert manifest["version"] == "0.25.5"
+              assert manifest["packageVersion"] == "1.45.3_30054"
+              old_cover = manifest["coverImage"]
+              assert old_cover == "cover.jpg"
+              manifest["coverImage"] = "Cover.png"
+              with ZipFile("MappingExtensions-cover.qmod", "w", compression=ZIP_DEFLATED) as dest:
+                  for name in source.namelist():
+                      if name not in ("mod.json", old_cover):
+                          dest.writestr(name, source.read(name))
+                  dest.writestr("mod.json", json.dumps(manifest, indent=2) + "\n")
+                  dest.writestr("Cover.png", cover)
+              with ZipFile("MappingExtensions-cover.qmod") as dest:
+                  assert dest.testzip() is None
+                  assert set(dest.namelist()) == (set(source.namelist()) - {old_cover}) | {"Cover.png"}
+                  for name in set(source.namelist()) - {"mod.json", old_cover}:
+                      assert source.read(name) == dest.read(name)
+                  assert dest.read("Cover.png") == cover
+          PY
+      - name: Replace the release asset and align the source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$endpoint/git/ref/tags/v0.25.5" --jq .object.sha)" = "75424e01cb35be6bf604d7f7e2c04c82c2d246f7"
+          gh release upload v0.25.5 MappingExtensions-cover.qmod --repo "$GITHUB_REPOSITORY"
+          release_json="$(gh api "$endpoint/releases/tags/v0.25.5")"
+          old_id="$(jq -er '.assets[] | select(.name == "MappingExtensions.qmod") | .id' <<< "$release_json")"
+          new_id="$(jq -er '.assets[] | select(.name == "MappingExtensions-cover.qmod" and .state == "uploaded") | .id' <<< "$release_json")"
+          gh api --method DELETE "$endpoint/releases/assets/$old_id"
+          if ! gh api --method PATCH "$endpoint/releases/assets/$new_id" -f name=MappingExtensions.qmod --jq .browser_download_url; then
+            gh release upload v0.25.5 original/MappingExtensions.qmod --repo "$GITHUB_REPOSITORY"
+            exit 1
+          fi
+          gh api --method PATCH "$endpoint/git/refs/tags/v0.25.5" -f sha="58dbd14a5d5de80bf8103d378fd2a487a414fd50" -F force=false --jq .object.sha
