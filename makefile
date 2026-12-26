@@ -7,7 +7,7 @@ sinclude makefile.user
 CXX := $(NDK)/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-linux-android26
 CXXFLAGS := -std=c++26 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -fdeclspec \
 	-Wall -Wextra -DNEED_UNSAFE_CSHARP \
-	-isystem extern/includes/libil2cpp/il2cpp/libil2cpp -isystem extern/includes/bs-cordl -isystem extern/includes/fmt/fmt/include \
+	-isystem extern/includes/libil2cpp/il2cpp/libil2cpp -isystem extern/includes/bs-cordl -isystem extern/includes/fmt -isystem extern/includes/fmt/include -isystem extern/includes/fmt/fmt/include \
 	-isystem extern/includes -isystem extern/includes/libil2cpp/il2cpp/external/baselib/Include \
 	-isystem extern/includes/libil2cpp/il2cpp/external/baselib/Platforms/Android/Include -DUNITY_2021 -DHAS_CODEGEN -DFMT_HEADER_ONLY
 LDFLAGS = -static-libstdc++ -shared -Wl,--no-undefined,--gc-sections,--fatal-warnings \
