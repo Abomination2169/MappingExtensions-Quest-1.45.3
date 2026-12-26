@@ -35,7 +35,7 @@ jobs:
           test -s ndkpath.txt
           export ANDROID_NDK_HOME="$(cat ndkpath.txt)"
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
-          for dependency in beatsaber-hook paper2_scotland2 flamingo songcore; do
+          for dependency in beatsaber-hook paper2_scotland2 flamingo songcore scotland2; do
             dependency_root="extern/includes/$dependency"
             if [ -d "$dependency_root" ] && [ ! -e "$dependency_root/shared" ]; then
               ln -s . "$dependency_root/shared"
