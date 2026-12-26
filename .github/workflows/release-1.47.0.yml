@@ -1,0 +1,78 @@
+name: Build Mapping Extensions for Beat Saber 1.47.0
+
+on:
+  push:
+    branches: [port/1.47.0]
+    paths:
+      - ".github/workflows/release-1.47.0.yml"
+      - "qpm2.json"
+      - "mod.template.json"
+      - "makefile"
+      - "src/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up QPM2
+        uses: Fernthedev/qpm-action@v2
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          qpm_version: ^2.0.0
+          restore: false
+          cache: false
+      - name: Restore Quest 1.47 dependencies
+        run: |
+          set -euo pipefail
+          qpm2 config symlink disable
+          qpm2 ndk resolve
+          qpm2 restore
+          test -s ndkpath.txt
+          export ANDROID_NDK_HOME="$(cat ndkpath.txt)"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          for dependency in beatsaber-hook paper2_scotland2 flamingo songcore; do
+            dependency_root="extern/includes/$dependency"
+            if [ -d "$dependency_root" ] && [ ! -e "$dependency_root/shared" ]; then
+              ln -s . "$dependency_root/shared"
+            fi
+          done
+      - name: Compile native library
+        run: |
+          set -euo pipefail
+          make clean || true
+          make NDK="$ANDROID_NDK_HOME" libmappingextensions.so
+          test -s libmappingextensions.so
+          readelf -h libmappingextensions.so | grep -E 'Class:|Machine:'
+          readelf -d libmappingextensions.so | grep NEEDED
+      - name: Package and validate QMOD
+        run: |
+          set -euo pipefail
+          qpm2 qmod zip
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          p=Path("MappingExtensions-1.47.0.qmod")
+          assert p.is_file() and p.stat().st_size > 0
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read("mod.json"))
+              assert m["id"] == "MappingExtensions"
+              assert m["packageVersion"] == "1.47.0_38915", m["packageVersion"]
+              assert m["modloader"] == "Scotland2"
+              assert z.read("libmappingextensions.so")[:4] == b"\\x7fELF"
+          print("Validated Mapping Extensions for Beat Saber 1.47.0_38915")
+          PY
+      - name: Publish private test build
+        if: github.ref == 'refs/heads/port/1.47.0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="quest-1.47.0-test-${GITHUB_SHA:0:12}"
+          gh release create "$tag" MappingExtensions-1.47.0.qmod --target "$GITHUB_SHA" --prerelease \
+            --title "Mapping Extensions for Quest 1.47.0 test" \
+            --notes "Automated build and QMOD validation passed. Headset testing is still required."
