@@ -44,7 +44,7 @@ jobs:
       - name: Compile native library
         run: |
           set -euo pipefail
-          make clean || true
+          rm -rf .obj libmappingextensions.so
           make NDK="$ANDROID_NDK_HOME" libmappingextensions.so
           test -s libmappingextensions.so
           readelf -h libmappingextensions.so | grep -E 'Class:|Machine:'
@@ -64,10 +64,10 @@ jobs:
               assert m["id"] == "MappingExtensions"
               assert m["packageVersion"] == "1.47.0_38915", m["packageVersion"]
               assert m["modloader"] == "Scotland2"
-              assert z.read("libmappingextensions.so")[:4] == b"\\x7fELF"
+              assert z.read("libmappingextensions.so")[:4] == bytes([0x7f]) + b"ELF"
           print("Validated Mapping Extensions for Beat Saber 1.47.0_38915")
           PY
-      - name: Publish private test build
+      - name: Publish test prerelease
         if: github.ref == 'refs/heads/port/1.47.0'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
