@@ -43,6 +43,10 @@ jobs:
           done
           echo "Generated loader/header candidates:"
           find extern/includes -type f | grep -E 'BeatmapDataLoader|BeatmapSaveDataVersion' | head -120 || true
+          for directory in BeatmapDataLoaderVersion2_6_0AndEarlier BeatmapDataLoaderVersion3 BeatmapDataLoaderVersion4; do
+            echo "Contents of $directory:"
+            find "extern/includes/bs-cordl/$directory" -maxdepth 1 -type f -printf "%f\n" 2>/dev/null | sort | head -80
+          done
           echo "Top-level include roots:"
           find extern/includes -mindepth 1 -maxdepth 2 -type d | sort | head -120
       - name: Compile native library
