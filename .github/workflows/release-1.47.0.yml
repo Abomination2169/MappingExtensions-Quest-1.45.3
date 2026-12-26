@@ -49,9 +49,9 @@ jobs:
           set -euo pipefail
           cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -S . -B build
           cmake --build build --parallel 2
-          test -s build/libMappingExtensions.so
-          readelf -h build/libMappingExtensions.so | grep -E 'Class:|Machine:'
-          readelf -d build/libMappingExtensions.so | grep NEEDED
+          test -s build/libmappingextensions.so
+          readelf -h build/libmappingextensions.so | grep -E 'Class:|Machine:'
+          readelf -d build/libmappingextensions.so | grep NEEDED
       - name: Package and validate QMOD
         run: |
           set -euo pipefail
@@ -67,7 +67,7 @@ jobs:
               assert m["id"] == "MappingExtensions"
               assert m["packageVersion"] == "1.47.0_38915", m["packageVersion"]
               assert m["modloader"] == "Scotland2"
-              assert z.read("libMappingExtensions.so")[:4] == bytes([0x7f]) + b"ELF"
+              assert z.read("libmappingextensions.so")[:4] == bytes([0x7f]) + b"ELF"
           print("Validated Mapping Extensions for Beat Saber 1.47.0_38915")
           PY
       - name: Publish test prerelease
