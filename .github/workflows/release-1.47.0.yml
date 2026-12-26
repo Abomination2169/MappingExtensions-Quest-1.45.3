@@ -7,7 +7,8 @@ on:
       - ".github/workflows/release-1.47.0.yml"
       - "qpm2.json"
       - "mod.template.json"
-      - "makefile"
+      - "CMakeLists.txt"
+      - "cmake/**"
       - "src/**"
   workflow_dispatch:
 
@@ -19,6 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: seanmiddleditch/gha-setup-ninja@v4
       - name: Set up QPM2
         uses: Fernthedev/qpm-action@v2
         with:
@@ -32,31 +34,24 @@ jobs:
           qpm2 config symlink disable
           qpm2 ndk resolve
           qpm2 restore
-          test -s ndkpath.txt
+          test -s toolchain.json
           export ANDROID_NDK_HOME="$(cat ndkpath.txt)"
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
-          for dependency in beatsaber-hook paper2_scotland2 flamingo songcore scotland2; do
-            dependency_root="extern/includes/$dependency"
+          for dependency_root in extern/includes/*; do
             if [ -d "$dependency_root" ] && [ ! -e "$dependency_root/shared" ]; then
               ln -s . "$dependency_root/shared"
             fi
           done
-          echo "Generated loader/header candidates:"
-          find extern/includes -type f | grep -E 'BeatmapDataLoader|BeatmapSaveDataVersion' | head -120 || true
-          for directory in BeatmapDataLoaderVersion2_6_0AndEarlier BeatmapDataLoaderVersion3 BeatmapDataLoaderVersion4; do
-            echo "Contents of $directory:"
-            find "extern/includes/bs-cordl/$directory" -maxdepth 1 -type f -printf "%f\n" 2>/dev/null | sort | head -80
-          done
-          echo "Top-level include roots:"
-          find extern/includes -mindepth 1 -maxdepth 2 -type d | sort | head -120
-      - name: Compile native library
+          echo "QPM2 toolchain configuration:"
+          cat toolchain.json
+      - name: Build native library
         run: |
           set -euo pipefail
-          rm -rf .obj libmappingextensions.so
-          make NDK="$ANDROID_NDK_HOME" libmappingextensions.so
-          test -s libmappingextensions.so
-          readelf -h libmappingextensions.so | grep -E 'Class:|Machine:'
-          readelf -d libmappingextensions.so | grep NEEDED
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -S . -B build
+          cmake --build build --parallel 2
+          test -s build/libMappingExtensions.so
+          readelf -h build/libMappingExtensions.so | grep -E 'Class:|Machine:'
+          readelf -d build/libMappingExtensions.so | grep NEEDED
       - name: Package and validate QMOD
         run: |
           set -euo pipefail
@@ -72,7 +67,7 @@ jobs:
               assert m["id"] == "MappingExtensions"
               assert m["packageVersion"] == "1.47.0_38915", m["packageVersion"]
               assert m["modloader"] == "Scotland2"
-              assert z.read("libmappingextensions.so")[:4] == bytes([0x7f]) + b"ELF"
+              assert z.read("libMappingExtensions.so")[:4] == bytes([0x7f]) + b"ELF"
           print("Validated Mapping Extensions for Beat Saber 1.47.0_38915")
           PY
       - name: Publish test prerelease
