@@ -20,7 +20,7 @@
     },
     "ndk": "^30.0.16248370",
     "outBinaries": [
-      "build/libMappingExtensions.so"
+      "build/libmappingextensions.so"
     ],
     "toolchainOut": "toolchain.json",
     "cmake": true
