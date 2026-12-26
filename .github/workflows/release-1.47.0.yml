@@ -36,7 +36,9 @@ jobs:
           qpm2 restore
           test -s toolchain.json
           export ANDROID_NDK_HOME="$(cat ndkpath.txt)"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
           for dependency_root in extern/includes/*; do
             if [ -d "$dependency_root" ] && [ ! -e "$dependency_root/shared" ]; then
               ln -s . "$dependency_root/shared"
