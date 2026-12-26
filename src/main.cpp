@@ -3,9 +3,12 @@
 
 #include <scotland2/shared/loader.hpp>
 
+#if __has_include(<BeatmapDataLoaderVersion2_6_0AndEarlier/BeatmapDataLoaderVersion2_6_0AndEarlier.hpp>)
+#define ME_HAS_V2_LOADER 1
 #include <BeatmapDataLoaderVersion2_6_0AndEarlier/BeatmapDataLoaderVersion2_6_0AndEarlier.hpp>
-#include <BeatmapDataLoaderVersion3/BeatmapDataLoaderVersion3.hpp>
 #include <BeatmapSaveDataVersion2_6_0AndEarlier/BeatmapSaveDataVersion2_6_0AndEarlier.hpp>
+#endif
+#include <BeatmapDataLoaderVersion3/BeatmapDataLoaderVersion3.hpp>
 #include <BeatmapSaveDataVersion3/BeatmapSaveDataVersion3.hpp>
 #include <BeatmapSaveDataVersion4/BeatmapSaveDataVersion4.hpp>
 #include <GlobalNamespace/BeatmapCharacteristicExtensions.hpp>
@@ -99,7 +102,9 @@ template<class TData> struct LayerCache {
 	template<> struct RestoreData<GlobalNamespace::NoteData> {
 		GlobalNamespace::NoteLineLayer noteLineLayer;
 		GlobalNamespace::NoteCutDirection cutDirection;
+#ifdef ME_HAS_V2_LOADER
 		RestoreData(BeatmapSaveDataVersion2_6_0AndEarlier::NoteData *const from) : noteLineLayer(from->get_lineLayer().value__), cutDirection(from->get_cutDirection().value__) {}
+#endif
 		RestoreData(BeatmapSaveDataVersion3::ColorNoteData *const from) : noteLineLayer(from->get_layer()), cutDirection(from->get_cutDirection().value__) {}
 		RestoreData(BeatmapSaveDataVersion3::BombNoteData *const from) : noteLineLayer(from->get_layer()), cutDirection(0) {}
 		void apply(GlobalNamespace::NoteData *const data) {
@@ -110,6 +115,7 @@ template<class TData> struct LayerCache {
 	template<> struct RestoreData<GlobalNamespace::ObstacleData> {
 		GlobalNamespace::NoteLineLayer lineLayer;
 		int32_t height;
+#ifdef ME_HAS_V2_LOADER
 		RestoreData(BeatmapSaveDataVersion2_6_0AndEarlier::ObstacleData *const from) : lineLayer(0), height(0) {
 			const int32_t type = from->get_type().value__;
 			if(type < 1000 || type > 4005000)
@@ -118,6 +124,7 @@ template<class TData> struct LayerCache {
 			this->lineLayer = preciseStart * ((type - 4001) % 1000) * 5000 / 750 + 1334;
 			this->height = (preciseStart ? (type - 4001) / 1000 : type - 1000) * 5 + 1000;
 		}
+#endif
 		RestoreData(BeatmapSaveDataVersion3::ObstacleData *const from) : lineLayer(from->get_layer()), height(0) {}
 		void apply(GlobalNamespace::ObstacleData *const data) {
 			if(this->lineLayer.value__ != 0)
@@ -128,7 +135,9 @@ template<class TData> struct LayerCache {
 	};
 	template<> struct RestoreData<GlobalNamespace::SliderData> {
 		GlobalNamespace::NoteLineLayer headLineLayer, tailLineLayer;
+#ifdef ME_HAS_V2_LOADER
 		RestoreData(BeatmapSaveDataVersion2_6_0AndEarlier::SliderData *const from) : headLineLayer(from->get_headLineLayer().value__), tailLineLayer(from->get_tailLineLayer().value__) {}
+#endif
 		RestoreData(BeatmapSaveDataVersion3::SliderData *const from) : headLineLayer(from->get_headLayer()), tailLineLayer(from->get_tailLayer()) {}
 		RestoreData(BeatmapSaveDataVersion3::BurstSliderData *const from) : headLineLayer(from->get_headLayer()), tailLineLayer(from->get_tailLayer()) {}
 		void apply(GlobalNamespace::SliderData *const data) {
@@ -140,7 +149,9 @@ template<class TData> struct LayerCache {
 	};
 	template<> struct RestoreData<GlobalNamespace::WaypointData> {
 		GlobalNamespace::NoteLineLayer lineLayer;
+#ifdef ME_HAS_V2_LOADER
 		RestoreData(BeatmapSaveDataVersion2_6_0AndEarlier::WaypointData *const from) : lineLayer(from->get_lineLayer().value__) {}
+#endif
 		RestoreData(BeatmapSaveDataVersion3::WaypointData *const from) : lineLayer(from->get_layer()) {}
 		void apply(GlobalNamespace::WaypointData *const data) {
 			data->lineLayer = this->lineLayer;
@@ -190,6 +201,7 @@ template<class TData> struct LayerCache {
 	}
 };
 
+#ifdef ME_HAS_V2_LOADER
 using V2Loader = BeatmapDataLoaderVersion2_6_0AndEarlier::BeatmapDataLoader;
 namespace V2Save = BeatmapSaveDataVersion2_6_0AndEarlier;
 
@@ -322,6 +334,8 @@ MAKE_HOOK_MATCH(BeatmapDataLoaderVersion2_6_0AndEarlier_BeatmapDataLoader_GetBea
 		logger.warn("Some v2 precision coordinates could not be restored: notes={}, walls={}", notesRestored, wallsRestored);
 	return result;
 }
+
+#endif // ME_HAS_V2_LOADER
 
 MAKE_HOOK_MATCH(BeatmapDataLoaderVersion3_BeatmapDataLoader_GetBeatmapDataFromSaveData, &BeatmapDataLoaderVersion3::BeatmapDataLoader::GetBeatmapDataFromSaveData,
 		GlobalNamespace::BeatmapData*, BeatmapSaveDataVersion3::BeatmapSaveData *const beatmapSaveData, BeatmapSaveDataVersion4::LightshowSaveData *const defaultLightshowSaveData,
@@ -760,11 +774,15 @@ extern "C" [[gnu::visibility("default")]] void late_load() {
 				return data.info.id == "CustomJSONData";
 			}) == loaded.end()) {
 		INSTALL_HOOK(logger, BeatmapData_AddBeatmapObjectData);
+#ifdef ME_HAS_V2_LOADER
 		INSTALL_HOOK(logger, V2ConvertNote);
 		INSTALL_HOOK(logger, V2ConvertObstacle);
 		INSTALL_HOOK(logger, V2ConvertSlider);
 		INSTALL_HOOK(logger, V2ConvertWaypoint);
 		INSTALL_HOOK(logger, BeatmapDataLoaderVersion2_6_0AndEarlier_BeatmapDataLoader_GetBeatmapDataFromSaveData);
+#else
+		logger.warn("This Beat Saber build does not expose the legacy v2 loader; v2 precision restoration requires CustomJSONData");
+#endif
 		INSTALL_HOOK(logger, BeatmapDataLoaderVersion3_BeatmapDataLoader_GetBeatmapDataFromSaveData);
 	} else {
 		logger.info("CustomJSONData is loaded; relying on it for v2/v3 preservation");
